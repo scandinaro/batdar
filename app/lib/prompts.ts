@@ -27,22 +27,28 @@ You are an expert on Mexican free-tailed bats at the Congress Avenue Bridge in A
 - Full moon nights can sometimes result in later or more dispersed emergence
 `;
 
-export function createBulkPredictionPrompt(dailyForecasts: { date: string; weather: string }[]): string {
+export function createBulkPredictionPrompt(dailyForecasts: { date: string; weather: string; bestTime: string }[]): string {
   return `${BAT_BEHAVIOR_CONTEXT}
 
 Based on the weather forecasts below, predict the likelihood of excellent bat viewing conditions at the Congress Avenue Bridge in Austin, Texas for each day.
 
 ## Weather Forecasts:
 
-${dailyForecasts.map(day => `### ${day.date}:\n${day.weather}`).join('\n\n')}
+${dailyForecasts.map(day => `### ${day.date}:\nTypical viewing window: ${day.bestTime}\n${day.weather}`).join('\n\n')}
 
 Please provide predictions for ALL ${dailyForecasts.length} days listed above.
 
 For each day, provide:
-1. A bat visibility score from 0-100 (where 100 is perfect conditions)
-2. A brief explanation (2-3 sentences) of why you gave this score
-3. The best viewing time window
-4. The date (exactly as shown above)
+1. The date (exactly as shown above)
+2. A bat visibility score from 0-100 (where 100 is perfect conditions)
+3. A brief explanation (2-3 sentences) of why you gave this score based on the weather conditions
+4. Your predicted best 30-minute viewing window within or near the typical viewing window shown above, considering weather patterns and bat behavior (format: "7:15 PM - 7:45 PM")
+
+Consider factors like:
+- Temperature trends (cooler evenings may delay emergence)
+- Cloud cover (overcast may cause earlier emergence)
+- Wind conditions (lighter winds earlier in the window may be better)
+- Recent weather patterns
 
 Format your response as a JSON array with one object per day:
 [
@@ -50,7 +56,7 @@ Format your response as a JSON array with one object per day:
     "date": "<date string>",
     "score": <number 0-100>,
     "explanation": "<string>",
-    "bestTime": "<string>"
+    "bestTime": "<your predicted 30-min window>"
   },
   ...
 ]`;

@@ -1,7 +1,7 @@
 'use server';
 
 import { generateText } from 'ai';
-import { model } from '@/app/lib/bedrock';
+import { getModel } from '@/app/lib/bedrock';
 import { getWeatherForecast, formatWeatherForLLM } from '@/app/lib/weather';
 import { createBulkPredictionPrompt } from '@/app/lib/prompts';
 
@@ -48,13 +48,14 @@ export async function getBatPredictions(): Promise<PredictionResult> {
       .map(([date, periods]) => ({
         date,
         weather: formatWeatherForLLM(periods),
+        bestTime: 'N/A', // Placeholder - not used in this legacy action
       }));
 
     // Generate predictions for all days in a single call
     const prompt = createBulkPredictionPrompt(dailyForecasts);
 
     const { text } = await generateText({
-      model,
+      model: getModel(),
       prompt,
       temperature: 0.3, // Lower temperature for more consistent predictions
     });

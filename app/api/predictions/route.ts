@@ -1,55 +1,46 @@
 import { streamObject } from 'ai';
-import { z } from 'zod';
-import { model } from '@/app/lib/bedrock';
-import { getWeatherForecast, formatWeatherForLLM } from '@/app/lib/weather';
+import { getModel } from '@/app/lib/bedrock';
+import { getWeatherForecast, formatWeatherForLLM, calculateBatViewingTime } from '@/app/lib/weather';
 import { createBulkPredictionPrompt } from '@/app/lib/prompts';
+import { predictionSchema } from '@/app/lib/schemas';
 
-// Zod schema for prediction validation
-const predictionSchema = z.object({
-  predictions: z.array(
-    z.object({
-      date: z.string(),
-      score: z.number().min(0).max(100),
-      explanation: z.string(),
-      bestTime: z.string(),
-    })
-  ),
-});
-
-export async function GET() {
+export async function POST() {
   try {
     // Fetch weather data
     const weatherData = await getWeatherForecast();
 
-    // Group periods by day
-    const dailyPeriods: { [key: string]: typeof weatherData.periods } = {};
+    // Group periods by day with actual date objects
+    const dailyPeriods: { [key: string]: { periods: typeof weatherData.periods; dateObj: Date } } = {};
 
     weatherData.periods.slice(0, 14).forEach((period) => {
-      const date = new Date(period.startTime).toLocaleDateString('en-US', {
+      const dateObj = new Date(period.startTime);
+      const date = dateObj.toLocaleDateString('en-US', {
         weekday: 'short',
         month: 'short',
         day: 'numeric',
+        timeZone: 'America/Chicago', // Force Austin/Central timezone
       });
 
       if (!dailyPeriods[date]) {
-        dailyPeriods[date] = [];
+        dailyPeriods[date] = { periods: [], dateObj };
       }
-      dailyPeriods[date].push(period);
+      dailyPeriods[date].periods.push(period);
     });
 
-    // Prepare all daily forecasts for single LLM call
+    // Prepare all daily forecasts for single LLM call with viewing times
     const dailyForecasts = Object.entries(dailyPeriods)
       .slice(0, 7)
-      .map(([date, periods]) => ({
+      .map(([date, { periods, dateObj }]) => ({
         date,
         weather: formatWeatherForLLM(periods),
+        bestTime: calculateBatViewingTime(dateObj),
       }));
 
     // Generate predictions with streaming
     const prompt = createBulkPredictionPrompt(dailyForecasts);
 
     const result = streamObject({
-      model,
+      model: getModel(),
       schema: predictionSchema,
       prompt,
       temperature: 0.3,

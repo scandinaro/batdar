@@ -1,4 +1,4 @@
-# 🦇 BatRadar
+# 🦇 Batdar
 
 An MVP app for predicting when bats will be visible at Congress Avenue Bridge in Austin, Texas. Uses real-time weather data and AI-powered predictions via AWS Bedrock.
 

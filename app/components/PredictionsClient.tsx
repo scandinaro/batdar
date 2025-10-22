@@ -1,89 +1,30 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { readStreamableValue } from 'ai/rsc';
+import { useEffect } from 'react';
+import { experimental_useObject as useObject } from 'ai/react';
+import { predictionSchema } from '@/app/lib/schemas';
 import { PredictionCard } from './PredictionCard';
-import { LoadingState } from './LoadingState';
 import { ErrorState } from './ErrorState';
 
-interface BatPrediction {
-  date: string;
-  score: number;
-  explanation: string;
-  bestTime: string;
-}
-
-interface PredictionsData {
-  predictions: BatPrediction[];
-}
-
 export function PredictionsClient() {
-  const [predictions, setPredictions] = useState<BatPrediction[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { object, error, isLoading, submit } = useObject({
+    api: '/api/predictions',
+    schema: predictionSchema,
+  });
 
   useEffect(() => {
-    async function fetchPredictions() {
-      try {
-        const response = await fetch('/api/predictions');
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch predictions');
-        }
-
-        const reader = response.body?.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        if (!reader) {
-          throw new Error('No reader available');
-        }
-
-        while (true) {
-          const { done, value } = await reader.read();
-
-          if (done) {
-            // Try to parse final buffer
-            if (buffer.trim()) {
-              try {
-                const data = JSON.parse(buffer) as PredictionsData;
-                if (data.predictions) {
-                  setPredictions(data.predictions);
-                }
-              } catch (e) {
-                console.error('Failed to parse final JSON:', e);
-              }
-            }
-            setIsLoading(false);
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
-
-          // Try to parse partial/complete JSON as it comes in
-          try {
-            const data = JSON.parse(buffer) as PredictionsData;
-            if (data.predictions && data.predictions.length > 0) {
-              setPredictions(data.predictions);
-            }
-          } catch (e) {
-            // JSON not complete yet, continue buffering
-          }
-        }
-      } catch (err) {
-        console.error('Fetch error:', err);
-        setError(err instanceof Error ? err.message : 'Failed to load predictions');
-        setIsLoading(false);
-      }
-    }
-
-    fetchPredictions();
+    submit({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (error) {
-    return <ErrorState error={error} />;
+    return <ErrorState error={error.message || 'Failed to load predictions'} />;
   }
 
+  const predictions = (object?.predictions || []).filter(
+    (p): p is { date: string; score: number; explanation: string; bestTime: string } =>
+      p !== undefined && p.date !== undefined && p.score !== undefined && p.explanation !== undefined && p.bestTime !== undefined
+  );
   const todayPrediction = predictions[0];
   const upcomingPredictions = predictions.slice(1);
 
@@ -93,7 +34,7 @@ export function PredictionsClient() {
         {/* Header */}
         <div className="mb-12 text-center">
           <h1 className="text-5xl font-bold text-white sm:text-6xl">
-            🦇 BatRadar
+            🦇 Batdar
           </h1>
           <p className="mt-4 text-xl text-purple-200">
             Austin Bat Visibility Predictions
@@ -101,6 +42,16 @@ export function PredictionsClient() {
           <p className="mt-2 text-sm text-purple-300">
             Congress Avenue Bridge • Austin, Texas
           </p>
+
+          {/* Fun Description */}
+          <div className="mx-auto mt-6 max-w-2xl rounded-lg border-2 border-purple-400 bg-purple-800 bg-opacity-40 p-4 backdrop-blur-sm">
+            <p className="text-sm font-semibold leading-relaxed text-purple-100 sm:text-base">
+              🚀 The world&apos;s <span className="text-pink-300">FIRST</span> Generative AI-powered
+              bat flight predictor! 🤖✨ Making us the most <span className="text-yellow-300">reliable</span> source
+              for bat flight intel in ATX. <span className="text-green-300">1.5 million bats</span> can&apos;t be wrong! 🦇💯
+            </p>
+          </div>
+
           <p className="mt-4 text-xs text-purple-400">
             Sponsored by <span className="font-semibold text-pink-300">Cameo</span>
           </p>
@@ -121,9 +72,9 @@ export function PredictionsClient() {
             </h2>
             <div className="rounded-lg border border-purple-500 bg-purple-50 p-6">
               <div className="animate-pulse">
-                <div className="h-6 w-1/3 rounded bg-gray-300"></div>
-                <div className="mt-4 h-4 w-full rounded bg-gray-300"></div>
-                <div className="mt-2 h-4 w-5/6 rounded bg-gray-300"></div>
+                <div key="skeleton-1" className="h-6 w-1/3 rounded bg-gray-300"></div>
+                <div key="skeleton-2" className="mt-4 h-4 w-full rounded bg-gray-300"></div>
+                <div key="skeleton-3" className="mt-2 h-4 w-5/6 rounded bg-gray-300"></div>
               </div>
             </div>
           </div>
@@ -135,9 +86,9 @@ export function PredictionsClient() {
             Upcoming Week
           </h2>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {upcomingPredictions.map((prediction) => (
+            {upcomingPredictions.map((prediction, index) => (
               <PredictionCard
-                key={prediction.date}
+                key={prediction.date || `prediction-${index}`}
                 prediction={prediction}
               />
             ))}
@@ -150,9 +101,9 @@ export function PredictionsClient() {
                     className="rounded-lg border border-gray-200 bg-white p-6"
                   >
                     <div className="animate-pulse">
-                      <div className="h-6 w-1/2 rounded bg-gray-300"></div>
-                      <div className="mt-4 h-4 w-full rounded bg-gray-300"></div>
-                      <div className="mt-2 h-4 w-4/5 rounded bg-gray-300"></div>
+                      <div key={`skel-${i}-1`} className="h-6 w-1/2 rounded bg-gray-300"></div>
+                      <div key={`skel-${i}-2`} className="mt-4 h-4 w-full rounded bg-gray-300"></div>
+                      <div key={`skel-${i}-3`} className="mt-2 h-4 w-4/5 rounded bg-gray-300"></div>
                     </div>
                   </div>
                 )

@@ -49,14 +49,22 @@ export function PredictionCard({ prediction, isToday = false }: PredictionCardPr
         <p className="text-sm text-gray-700">{prediction.explanation}</p>
       </div>
 
-      {prediction.bestTime && prediction.bestTime !== 'N/A' && (
-        <div className="mt-4 rounded bg-gray-100 p-3">
-          <div className="text-xs font-semibold uppercase text-gray-500">
-            Best Viewing Time
-          </div>
-          <div className="mt-1 text-sm text-gray-900">{prediction.bestTime}</div>
+      <div className="mt-4 rounded bg-gray-100 p-3">
+        <div className="text-xs font-semibold uppercase text-gray-500">
+          Best Viewing Time
         </div>
-      )}
+        {prediction.bestTime &&
+         prediction.bestTime !== 'N/A' &&
+         prediction.bestTime !== '<UNKNOWN>' &&
+         !prediction.bestTime.toLowerCase().includes('not recommended') &&
+         !prediction.bestTime.toLowerCase().includes('not possible') ? (
+          <div className="mt-1 text-sm text-gray-900">{prediction.bestTime}</div>
+        ) : (
+          <div className="mt-1 inline-block rounded-full bg-gray-300 px-3 py-1 text-xs font-medium text-gray-700">
+            Unable to predict
+          </div>
+        )}
+      </div>
     </div>
   );
 }
